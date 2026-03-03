@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Geometry Run - Dual Orbs</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Inter:wght@400;700&display=swap');
+        
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #05050a; overflow: hidden;
+            font-family: 'Inter', sans-serif; touch-action: none;
+        }
+        #game-container {
+            position: relative; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+        }
+        canvas { background-color: #000; max-width: 100%; max-height: 100%; object-fit: contain; }
+        
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; justify-content: center; align-items: center;
+        }
+        .ui-content { pointer-events: auto; }
+        
+        .progress-wrapper {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            width: 60%; display: flex; flex-direction: column; align-items: center; gap: 5px;
+        }
+        .progress-container {
+            width: 100%; height: 12px; background: rgba(255,255,255,0.1);
+            border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+        }
+        #progress-bar {
+            width: 0%; height: 100%; background: #fff;
+            transition: width 0.2s linear;
+        }
+        #progress-text {
+            color: white; font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: bold;
+            text-shadow: 0 0 5px rgba(0,0,0,0.8);
+        }
+
+        .pause-btn {
+            position: absolute; top: 20px; right: 20px;
+            width: 45px; height: 45px; background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+            color: white; cursor: pointer; display: flex; justify-content: center; align-items: center;
+            transition: all 0.2s; pointer-events: auto;
+        }
+
+        .menu-card {
+            background: rgba(0, 0, 0, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        
+        .btn-primary {
+            background: white; color: black; font-weight: 800;
+            padding: 12px; border-radius: 12px; transition: all 0.2s;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .btn-primary:hover { transform: scale(1.03); filter: brightness(0.9); }
+        
+        .btn-secondary {
+            background: rgba(255,255,255,0.1); color: white; font-weight: 600;
+            padding: 12px; border-radius: 12px; transition: all 0.2s;
+            text-transform: uppercase; letter-spacing: 1px; border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .orbitron { font-family: 'Orbitron', sans-serif; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+    
+    <div id="ingame-hud" style="display: none;">
+        <div class="progress-wrapper">
+            <div class="progress-container">
+                <div id="progress-bar"></div>
+            </div>
+            <div id="progress-text">0%</div>
+        </div>
+        <button class="pause-btn" onclick="togglePause()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        </button>
+    </div>
+
+    <div id="ui-layer" class="ui-layer">
+        <div id="start-screen" class="ui-content text-center menu-card p-8 rounded-3xl w-full max-w-md mx-4">
+            <h1 class="text-4xl font-black text-white mb-6 orbitron italic tracking-tighter">GEOMETRY RUN</h1>
+            <div class="flex flex-col gap-3 mb-6">
+                <button onclick="selectLevel(0)" class="p-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 transition-all text-left flex justify-between items-center group">
+                    <div><span class="block font-bold orbitron text-sm">NEON BEGINNING</span><span class="text-[10px] opacity-60">Target: 50 • Mudah</span></div>
+                    <span class="text-xl group-hover:translate-x-1 transition-transform">➔</span>
+                </button>
+                <button onclick="selectLevel(1)" class="p-4 rounded-2xl border border-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20 transition-all text-left flex justify-between items-center group">
+                    <div><span class="block font-bold orbitron text-sm">TOXIC JUNGLE</span><span class="text-[10px] opacity-60">Target: 75 • Menengah</span></div>
+                    <span class="text-xl group-hover:translate-x-1 transition-transform">➔</span>
+                </button>
+                <button onclick="selectLevel(2)" class="p-4 rounded-2xl border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all text-left flex justify-between items-center group">
+                    <div><span class="block font-bold orbitron text-sm">HELL FIRE</span><span class="text-[10px] opacity-60">Target: 100 • Ekstrim</span></div>
+                    <span class="text-xl group-hover:translate-x-1 transition-transform">➔</span>
+                </button>
+            </div>
+            <p class="text-white/30 text-[10px] uppercase tracking-[0.2em]">Kuning: Lompat • Biru: Gravitasi</p>
+        </div>
+
+        <div id="pause-screen" class="ui-content text-center menu-card p-10 rounded-3xl hidden w-full max-w-xs mx-4">
+            <h2 class="text-3xl font-black text-white mb-8 orbitron">PAUSED</h2>
+            <div class="flex flex-col gap-4">
+                <button onclick="togglePause()" class="btn-primary">Lanjutkan</button>
+                <button onclick="initGame()" class="btn-secondary">Ulang</button>
+                <button onclick="backToMenu()" class="btn-secondary">Menu</button>
+            </div>
+        </div>
+
+        <div id="status-screen" class="ui-content text-center menu-card p-10 rounded-3xl hidden w-full max-w-sm mx-4 border-t-4">
+            <h2 id="status-title" class="text-4xl font-black mb-2 orbitron italic">GAME OVER</h2>
+            <p id="status-desc" class="text-gray-400 mb-8 uppercase tracking-widest text-xs"></p>
+            <div class="flex flex-col gap-3">
+                <button onclick="initGame()" class="btn-primary">Coba Lagi</button>
+                <button onclick="backToMenu()" class="btn-secondary">Menu Utama</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('start-screen');
+    const pauseScreen = document.getElementById('pause-screen');
+    const statusScreen = document.getElementById('status-screen');
+    const statusTitle = document.getElementById('status-title');
+    const statusDesc = document.getElementById('status-desc');
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    const ingameHUD = document.getElementById('ingame-hud');
+
+    const LEVELS = [
+        { id: 'neon', target: 50, speed: 6.5, color: '#00f2fe', bg: '#050a14' },
+        { id: 'toxic', target: 75, speed: 8.5, color: '#a8ff78', bg: '#0a1405' },
+        { id: 'hell', target: 100, speed: 11, color: '#f43f5e', bg: '#140505' }
+    ];
+
+    let currentLevel = LEVELS[0];
+    let state = 'START';
+    let score = 0;
+    let frames = 0;
+    let gameSpeed = 6;
+    let obstacles = [];
+    let orbs = [];
+    let particles = [];
+    let GROUND_Y = 320;
+    let gravity = 0.85;
+    let gravityDir = 1;
+
+    const player = {
+        x: 100, y: 0, size: 30, vy: 0, rot: 0,
+        update() {
+            if (state !== 'PLAYING') return;
+            this.vy += gravity * gravityDir;
+            this.y += this.vy;
+
+            const onGround = gravityDir === 1 ? this.y > GROUND_Y - this.size : this.y < 80;
+            if (onGround) {
+                this.y = gravityDir === 1 ? GROUND_Y - this.size : 80;
+                this.vy = 0;
+                let targetRot = Math.round(this.rot / (Math.PI/2)) * (Math.PI/2);
+                this.rot += (targetRot - this.rot) * 0.3;
+            } else {
+                this.rot += 0.16 * gravityDir;
+            }
+        },
+        draw() {
+            ctx.save();
+            ctx.translate(this.x + 15, this.y + 15);
+            ctx.rotate(this.rot);
+            ctx.shadowBlur = 15; ctx.shadowColor = currentLevel.color;
+            ctx.fillStyle = currentLevel.color;
+            ctx.fillRect(-15, -15, 30, 30);
+            ctx.strokeStyle = 'white'; ctx.lineWidth = 2;
+            ctx.strokeRect(-10, -10, 20, 20);
+            ctx.restore();
+        }
+    };
+
+    function selectLevel(i) {
+        currentLevel = LEVELS[i];
+        initGame();
+    }
+
+    function initGame() {
+        state = 'PLAYING';
+        score = 0;
+        frames = 0;
+        gameSpeed = currentLevel.speed;
+        gravityDir = 1;
+        obstacles = [];
+        orbs = [];
+        particles = [];
+        player.y = GROUND_Y - 30;
+        player.vy = 0;
+        player.rot = 0;
+        
+        startScreen.classList.add('hidden');
+        pauseScreen.classList.add('hidden');
+        statusScreen.classList.add('hidden');
+        ingameHUD.style.display = 'block';
+        updateProgress();
+    }
+
+    function togglePause() {
+        if (state === 'PLAYING') {
+            state = 'PAUSED';
+            pauseScreen.classList.remove('hidden');
+        } else if (state === 'PAUSED') {
+            state = 'PLAYING';
+            pauseScreen.classList.add('hidden');
+        }
+    }
+
+    function backToMenu() {
+        state = 'START';
+        startScreen.classList.remove('hidden');
+        pauseScreen.classList.add('hidden');
+        statusScreen.classList.add('hidden');
+        ingameHUD.style.display = 'none';
+    }
+
+    function updateProgress() {
+        let percent = Math.floor((score / currentLevel.target) * 100);
+        let clampedPercent = Math.min(percent, 100);
+        progressBar.style.width = clampedPercent + '%';
+        progressBar.style.background = currentLevel.color;
+        progressText.innerText = clampedPercent + '%';
+        if (score >= currentLevel.target) win();
+    }
+
+    function win() {
+        state = 'WIN';
+        statusTitle.innerText = "MENANG!";
+        statusTitle.style.color = currentLevel.color;
+        statusDesc.innerText = "Level berhasil ditamatkan!";
+        statusScreen.classList.remove('hidden');
+    }
+
+    function gameOver() {
+        state = 'GAMEOVER';
+        statusTitle.innerText = "HANCUR!";
+        statusTitle.style.color = "#f43f5e";
+        statusDesc.innerText = `Kemajuan: ${Math.floor((score / currentLevel.target) * 100)}%`;
+        statusScreen.classList.remove('hidden');
+        createExplosion(player.x + 15, player.y + 15, currentLevel.color);
+    }
+
+    function createExplosion(x, y, color) {
+        for(let i=0; i<20; i++) {
+            particles.push({
+                x, y, 
+                vx: (Math.random()-0.5)*15, 
+                vy: (Math.random()-0.5)*15,
+                a: 1, s: Math.random()*5+2, c: color
+            });
+        }
+    }
+
+    function spawnManager() {
+        const spawnRate = Math.max(40, 65 - Math.floor(score/3));
+        if (frames % spawnRate === 0) {
+            const startX = 850;
+            const roll = Math.random();
+
+            // Skenario 1: Forced Yellow Orb (Duri di lantai)
+            if (roll < 0.45) {
+                const orbY = GROUND_Y - (Math.random() * 50 + 130);
+                
+                // Deretan duri di bawah
+                for(let k=0; k<3; k++) {
+                    obstacles.push({ x: startX + (k*30), y: GROUND_Y - 30, w: 30, h: 30, type: 'spike' });
+                }
+                
+                orbs.push({ 
+                    x: startX + 30, 
+                    y: orbY, 
+                    radius: 15, 
+                    type: 'yellow', color: '#ffeb3b', vy: -15 
+                });
+            } 
+            // Skenario 2: Blue Orb Forced Gravity Swap
+            else if (roll < 0.7) {
+                const basePos = gravityDir === 1 ? GROUND_Y - 30 : 80;
+                // Duri di jalur saat ini
+                obstacles.push({ x: startX, y: basePos, w: 30, h: 30, type: 'spike' });
+                obstacles.push({ x: startX + 30, y: basePos, w: 30, h: 30, type: 'spike' });
+                
+                orbs.push({ 
+                    x: startX + 15, 
+                    y: gravityDir === 1 ? GROUND_Y - 150 : 150 + 80, 
+                    radius: 15, 
+                    type: 'blue', color: '#2196f3', gravitySwap: true 
+                });
+            }
+            // Skenario 3: Rintangan Biasa
+            else {
+                const count = Math.random() > 0.7 ? 2 : 1;
+                for(let i=0; i<count; i++) {
+                    obstacles.push({ 
+                        x: startX + (i*30), 
+                        y: gravityDir === 1 ? GROUND_Y - 30 : 80, 
+                        w: 30, h: 30, type: 'spike' 
+                    });
+                }
+            }
+        }
+    }
+
+    function loop() {
+        ctx.fillStyle = currentLevel.bg;
+        ctx.fillRect(0, 0, 800, 400);
+        
+        // Visual Lantai & Langit-langit
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(0, GROUND_Y, 800, 80);
+        ctx.fillRect(0, 0, 800, 80);
+        ctx.fillStyle = currentLevel.color;
+        ctx.fillRect(0, GROUND_Y, 800, 2);
+        ctx.fillRect(0, 80, 800, 2);
+
+        if (state === 'PLAYING') {
+            player.update();
+            spawnManager();
+            frames++;
+            
+            // Render Rintangan
+            obstacles.forEach((o, i) => {
+                o.x -= gameSpeed;
+                if (o.x < -100) obstacles.splice(i, 1);
+                
+                const m = 6;
+                if (player.x + m < o.x + o.w - m && 
+                    player.x + player.size - m > o.x + m && 
+                    player.y + m < o.y + o.h - m && 
+                    player.y + player.size - m > o.y + m) {
+                    gameOver();
+                }
+
+                ctx.save();
+                ctx.shadowBlur = 10; ctx.shadowColor = 'white';
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                if (o.y > 200) { // Duri Bawah
+                    ctx.moveTo(o.x + 15, o.y);
+                    ctx.lineTo(o.x + 30, o.y + 30);
+                    ctx.lineTo(o.x, o.y + 30);
+                } else { // Duri Atas
+                    ctx.moveTo(o.x + 15, o.y + 30);
+                    ctx.lineTo(o.x + 30, o.y);
+                    ctx.lineTo(o.x, o.y);
+                }
+                ctx.fill();
+                ctx.restore();
+                
+                if (!o.passed && o.x < player.x) { o.passed = true; score++; updateProgress(); }
+            });
+
+            // Render Orb
+            orbs.forEach((o, i) => {
+                o.x -= gameSpeed;
+                if (o.x < -100) orbs.splice(i, 1);
+
+                ctx.save();
+                ctx.shadowBlur = 20; ctx.shadowColor = o.color;
+                ctx.beginPath();
+                ctx.arc(o.x, o.y, o.radius, 0, Math.PI * 2);
+                ctx.fillStyle = o.color;
+                ctx.fill();
+                
+                ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.arc(o.x, o.y, o.radius + 8, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        if (state !== 'GAMEOVER') player.draw();
+
+        // Partikel
+        particles.forEach((p, i) => {
+            p.x += p.vx; p.y += p.vy; p.a -= 0.025;
+            if (p.a <= 0) particles.splice(i, 1);
+            ctx.globalAlpha = p.a; ctx.fillStyle = p.c;
+            ctx.fillRect(p.x, p.y, p.s, p.s);
+            ctx.globalAlpha = 1;
+        });
+
+        requestAnimationFrame(loop);
+    }
+
+    function handleInteraction() {
+        if (state !== 'PLAYING') return;
+
+        let orbHit = false;
+        orbs.forEach(o => {
+            const dx = (player.x + 15) - o.x;
+            const dy = (player.y + 15) - o.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            
+            if (dist < 60) {
+                orbHit = true;
+                if (o.gravitySwap) {
+                    gravityDir *= -1;
+                    player.vy = 4 * gravityDir;
+                } else {
+                    player.vy = o.vy * gravityDir;
+                }
+                createExplosion(o.x, o.y, o.color);
+                o.x = -1000; // Hilangkan orb segera
+            }
+        });
+
+        if (!orbHit) {
+            const onGround = gravityDir === 1 ? player.y >= GROUND_Y - player.size - 5 : player.y <= 85;
+            if (onGround) player.vy = -13 * gravityDir;
+        }
+    }
+
+    window.onkeydown = (e) => { 
+        if (e.code === 'Space' || e.code === 'ArrowUp') handleInteraction(); 
+        if (e.code === 'Escape') togglePause(); 
+    };
+    canvas.ontouchstart = (e) => { e.preventDefault(); handleInteraction(); };
+
+    loop();
+</script>
+</body>
+</html>
